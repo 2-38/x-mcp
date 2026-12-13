@@ -3,8 +3,8 @@
 const INVISIBLE_RE = /[­᠎​-‏‪-‮⁠-⁤⁦-⁩﻿]/g;
 // eslint-disable-next-line no-control-regex
 const CONTROL_RE = /[\u0000-\u001F\u007F]/g;
-const LEADING_WRAP_RE = /^[<("'`[{「『]+/;
-const TRAILING_WRAP_RE = /[>)"'`\]}.,;:!?、。」』]+$/;
+const LEADING_WRAP_RE = /^[<("'`[{「『“‘]+/;
+const TRAILING_WRAP_RE = /[>)"'`\]}.,;:!?、。」』”’]+$/;
 
 /** Normalize a pasted ID, handle or URL: NFKC (full-width IME input), invisible characters, controls, wrapping punctuation. */
 export function cleanText(input: string): string {

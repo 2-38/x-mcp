@@ -21,13 +21,13 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "hono": "^4.13.22",
+    "hono": "^4.13.26",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2",
-    "wrangler": "^4.168.0"
+    "wrangler": "^4.173.1"
   }
 }

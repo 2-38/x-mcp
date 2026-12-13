@@ -148,3 +148,16 @@ describe('parseHandleRef', () => {
     expect(hint).toBe('Call get_post with this link as id and read post.author.handle.');
   });
 });
+
+describe('references pasted from formatted text', () => {
+  it('unwraps typographic quotes around handles and post links', () => {
+    expect(parseHandleRef('‘@sample_user’')).toBe('sample_user');
+    expect(parsePostRef('“https://x.com/sample_user/status/12345”')).toBe('12345');
+    expect(parsePostRef('“１２３４５”。')).toBe('12345');
+  });
+
+  it('does not join identifiers separated by punctuation inside a reference', () => {
+    expect(() => parseHandleRef('sam’ple')).toThrow();
+    expect(() => parsePostRef('12”345')).toThrow();
+  });
+});
