@@ -20,7 +20,7 @@ function normalizeMcpAccept(request: Request): Request {
   const accept = request.headers.get('accept');
   if (!accept) return request;
   const lower = accept.toLowerCase();
-  if (lower.includes('application/json') && lower.includes('text/event-stream')) return request;
+  if (accept.includes('application/json') && accept.includes('text/event-stream')) return request;
   if (!lower.includes('application/json') && !lower.includes('*/*')) return request;
   const headers = new Headers(request.headers);
   headers.set('accept', 'application/json, text/event-stream');
