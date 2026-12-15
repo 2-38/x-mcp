@@ -25,6 +25,13 @@ const initialize = {
 describe('HTTP routes', () => {
   const app = createApp({ fetch: fakeUpstream(() => json(status)).fetch, log: () => {} });
 
+  it('accepts mixed-case media types in the full MCP Accept header', async () => {
+    const request = mcpRequest(initialize, { Accept: 'Application/JSON, Text/Event-Stream' });
+    const response = await app.request(request, undefined, ENV);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ id: 1, result: { serverInfo: { name: 'x-mcp' } } });
+  });
+
   it('serves health with the version and upstream base', async () => {
     const response = await app.request('/health', {}, ENV);
     expect(response.status).toBe(200);
