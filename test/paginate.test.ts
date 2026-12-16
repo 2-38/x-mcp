@@ -556,3 +556,9 @@ describe('paginate', () => {
     }
   });
 });
+
+it('keeps adjacent 20-digit IDs distinct across one-item cursor pages', async () => {
+  const ids = ['10000000000000000001', '10000000000000000000'];
+  const page = { items: ids.map((id) => ({ id })), bottom: null };
+  expect(await drain(async () => page, 1)).toEqual(ids);
+});
