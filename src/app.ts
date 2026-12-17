@@ -14,14 +14,47 @@ type Bindings = { Bindings: ConfigEnv };
 const DESCRIPTION = 'Read-only MCP server for public X/Twitter posts, profiles, timelines and trends via twitter.2-38.com.';
 
 // This endpoint is stateless and always replies with application/json (never SSE on POST).
-// Accept clients that send `Accept: application/json` or a wildcard Accept without `text/event-stream`
-// by normalizing Accept before the MCP SDK's strict Streamable HTTP header check.
+// Accept clients that omit Accept or send `Accept: application/json` / wildcard Accept
+// (`*/*`, `application/*`) with q > 0 without `text/event-stream` by normalizing Accept before
+// the MCP SDK's strict Streamable HTTP header check.
+function acceptsJson(accept: string): boolean {
+  let bestSpecificity = 0;
+  let bestQ = 0;
+  for (const rawRange of accept.split(',')) {
+    const parts = rawRange.split(';').map((part) => part.trim().toLowerCase());
+    const mediaType = parts[0];
+    if (!mediaType) continue;
+    const specificity =
+      mediaType === 'application/json' ? 3 : mediaType === 'application/*' ? 2 : mediaType === '*/*' ? 1 : 0;
+    if (specificity === 0) continue;
+
+    let q = 1;
+    let validQ = true;
+    for (const param of parts.slice(1)) {
+      if (!param.startsWith('q=')) continue;
+      const parsed = Number(param.slice(2));
+      if (!Number.isFinite(parsed) || parsed < 0 || parsed > 1) {
+        validQ = false;
+        break;
+      }
+      q = parsed;
+    }
+    if (!validQ) continue;
+
+    if (specificity > bestSpecificity || (specificity === bestSpecificity && q > bestQ)) {
+      bestSpecificity = specificity;
+      bestQ = q;
+    }
+  }
+  return bestSpecificity > 0 && bestQ > 0;
+}
+
 function normalizeMcpAccept(request: Request): Request {
   const accept = request.headers.get('accept');
-  if (!accept) return request;
-  const lower = accept.toLowerCase();
-  if (accept.includes('application/json') && accept.includes('text/event-stream')) return request;
-  if (!lower.includes('application/json') && !lower.includes('*/*')) return request;
+  if (accept !== null && accept.trim() !== '') {
+    if (!acceptsJson(accept)) return request;
+    if (accept.includes('application/json') && accept.includes('text/event-stream')) return request;
+  }
   const headers = new Headers(request.headers);
   headers.set('accept', 'application/json, text/event-stream');
   return new Request(request, { headers });
