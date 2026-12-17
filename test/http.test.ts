@@ -32,6 +32,21 @@ describe('HTTP routes', () => {
     expect(await response.json()).toMatchObject({ id: 1, result: { serverInfo: { name: 'x-mcp' } } });
   });
 
+  it('accepts Accept: application/* and omitted Accept header on POST /mcp', async () => {
+    const wildcardRes = await app.request(mcpRequest(initialize, { Accept: 'application/*' }), undefined, ENV);
+    expect(wildcardRes.status).toBe(200);
+    expect(await wildcardRes.json()).toMatchObject({ id: 1, result: { serverInfo: { name: 'x-mcp' } } });
+
+    const noAcceptReq = new Request(`${ORIGIN}/mcp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(initialize)
+    });
+    const noAcceptRes = await app.request(noAcceptReq, undefined, ENV);
+    expect(noAcceptRes.status).toBe(200);
+    expect(await noAcceptRes.json()).toMatchObject({ id: 1, result: { serverInfo: { name: 'x-mcp' } } });
+  });
+
   it('serves health with the version and upstream base', async () => {
     const response = await app.request('/health', {}, ENV);
     expect(response.status).toBe(200);

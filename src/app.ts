@@ -14,14 +14,18 @@ type Bindings = { Bindings: ConfigEnv };
 const DESCRIPTION = 'Read-only MCP server for public X/Twitter posts, profiles, timelines and trends via twitter.2-38.com.';
 
 // This endpoint is stateless and always replies with application/json (never SSE on POST).
-// Accept clients that send `Accept: application/json` or a wildcard Accept without `text/event-stream`
-// by normalizing Accept before the MCP SDK's strict Streamable HTTP header check.
+// Accept clients that omit Accept or send `Accept: application/json` / wildcard Accept
+// (`*/*`, `application/*`) without `text/event-stream` by normalizing Accept before the MCP SDK's
+// strict Streamable HTTP header check.
 function normalizeMcpAccept(request: Request): Request {
   const accept = request.headers.get('accept');
-  if (!accept) return request;
-  const lower = accept.toLowerCase();
-  if (accept.includes('application/json') && accept.includes('text/event-stream')) return request;
-  if (!lower.includes('application/json') && !lower.includes('*/*')) return request;
+  if (accept !== null && accept.trim() !== '') {
+    const lower = accept.toLowerCase();
+    if (accept.includes('application/json') && accept.includes('text/event-stream')) return request;
+    if (!lower.includes('application/json') && !lower.includes('application/*') && !lower.includes('*/*')) {
+      return request;
+    }
+  }
   const headers = new Headers(request.headers);
   headers.set('accept', 'application/json, text/event-stream');
   return new Request(request, { headers });
