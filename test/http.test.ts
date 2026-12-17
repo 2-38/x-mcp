@@ -32,10 +32,13 @@ describe('HTTP routes', () => {
     expect(await response.json()).toMatchObject({ id: 1, result: { serverInfo: { name: 'x-mcp' } } });
   });
 
-  it('accepts Accept: application/* and omitted Accept header on POST /mcp', async () => {
+  it('accepts Accept: application/* and omitted Accept header on POST /mcp, while rejecting q=0 exclusions', async () => {
     const wildcardRes = await app.request(mcpRequest(initialize, { Accept: 'application/*' }), undefined, ENV);
     expect(wildcardRes.status).toBe(200);
     expect(await wildcardRes.json()).toMatchObject({ id: 1, result: { serverInfo: { name: 'x-mcp' } } });
+
+    const weightedRes = await app.request(mcpRequest(initialize, { Accept: 'application/*;q=0.5' }), undefined, ENV);
+    expect(weightedRes.status).toBe(200);
 
     const noAcceptReq = new Request(`${ORIGIN}/mcp`, {
       method: 'POST',
@@ -45,6 +48,20 @@ describe('HTTP routes', () => {
     const noAcceptRes = await app.request(noAcceptReq, undefined, ENV);
     expect(noAcceptRes.status).toBe(200);
     expect(await noAcceptRes.json()).toMatchObject({ id: 1, result: { serverInfo: { name: 'x-mcp' } } });
+
+    const rejectedWildcard = await app.request(
+      mcpRequest(initialize, { Accept: 'application/*;q=0, text/plain' }),
+      undefined,
+      ENV
+    );
+    expect(rejectedWildcard.status).toBe(406);
+
+    const rejectedJson = await app.request(
+      mcpRequest(initialize, { Accept: 'application/json;q=0, */*' }),
+      undefined,
+      ENV
+    );
+    expect(rejectedJson.status).toBe(406);
   });
 
   it('serves health with the version and upstream base', async () => {
