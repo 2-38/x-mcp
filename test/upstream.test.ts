@@ -123,3 +123,22 @@ describe('createUpstreamClient', () => {
     await expect(client.get(routes.status('20'))).rejects.toMatchObject({ kind: 'network' });
   });
 });
+
+it('preserves the size error even when upstream stream cleanup fails', async () => {
+  for (const declared of [true, false]) {
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(2));
+      },
+      cancel() {
+        throw new Error('connection closed');
+      }
+    });
+    const client = createUpstreamClient({
+      baseUrl: BASE,
+      maxBytes: 1,
+      fetch: async () => new Response(body, { headers: declared ? { 'Content-Length': '2' } : {} })
+    });
+    await expect(client.get(routes.status('20'))).rejects.toMatchObject({ kind: 'too_large' });
+  }
+});
