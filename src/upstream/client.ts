@@ -91,7 +91,7 @@ async function readText(response: Response, maxBytes: number): Promise<string> {
   if (response.body === null) return '';
   const declared = Number(response.headers.get('Content-Length') ?? Number.NaN);
   if (Number.isFinite(declared) && declared > maxBytes) {
-    await response.body.cancel();
+    await response.body.cancel().catch(() => undefined);
     throw new UpstreamError('too_large', `Upstream body declared ${declared} bytes`);
   }
   const reader = response.body.getReader();
@@ -103,7 +103,7 @@ async function readText(response: Response, maxBytes: number): Promise<string> {
     if (done) break;
     received += value.byteLength;
     if (received > maxBytes) {
-      await reader.cancel();
+      await reader.cancel().catch(() => undefined);
       throw new UpstreamError('too_large', `Upstream body exceeded ${maxBytes} bytes`);
     }
     text += decoder.decode(value, { stream: true });
