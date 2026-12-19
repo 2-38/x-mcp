@@ -62,6 +62,13 @@ describe('HTTP routes', () => {
       ENV
     );
     expect(rejectedJson.status).toBe(406);
+
+    const sseOnly = await app.request(
+      mcpRequest(initialize, { Accept: 'application/json;q=0, text/event-stream' }),
+      undefined,
+      ENV
+    );
+    expect(sseOnly.status).toBe(406);
   });
 
   it('serves health with the version and upstream base', async () => {

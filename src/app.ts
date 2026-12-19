@@ -49,10 +49,10 @@ function acceptsJson(accept: string): boolean {
   return bestSpecificity > 0 && bestQ > 0;
 }
 
-function normalizeMcpAccept(request: Request): Request {
+function normalizeMcpAccept(request: Request): Request | null {
   const accept = request.headers.get('accept');
   if (accept !== null && accept.trim() !== '') {
-    if (!acceptsJson(accept)) return request;
+    if (!acceptsJson(accept)) return null;
     if (accept.includes('application/json') && accept.includes('text/event-stream')) return request;
   }
   const headers = new Headers(request.headers);
@@ -118,6 +118,13 @@ export function createApp(deps: ServerDeps = {}): Hono<Bindings> {
   app.get('/index.txt', (c) => landing(new URL(c.req.url).origin));
 
   app.post('/mcp', async (c) => {
+    const request = normalizeMcpAccept(c.req.raw);
+    if (!request) {
+      return jsonResponse(
+        { jsonrpc: '2.0', error: { code: -32000, message: 'Not Acceptable: client must accept application/json' }, id: null },
+        406
+      );
+    }
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
@@ -125,7 +132,7 @@ export function createApp(deps: ServerDeps = {}): Hono<Bindings> {
     });
     const server = createServer(c.env, { upstreamBudget: MAX_UPSTREAM_REQUESTS_PER_HTTP_REQUEST, ...deps });
     await server.connect(transport);
-    return withCors(await transport.handleRequest(normalizeMcpAccept(c.req.raw)));
+    return withCors(await transport.handleRequest(request));
   });
 
   // Stateless server: no SSE stream to open (GET) and no session to end (DELETE).
