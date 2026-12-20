@@ -113,6 +113,9 @@ describe('parsePostRef', () => {
     expect(errorOf(() => parsePostRef('https://example.com/example_dev/article/2099495152490323968')).message).toBe(
       `'https://example.com/example_dev/article/2099495152490323968' is not a post ID or post URL.`
     );
+    expect(errorOf(() => parsePostRef('https://example.com/i/web/article/2099495152490323968')).message).toBe(
+      `'https://example.com/i/web/article/2099495152490323968' is not a post ID or post URL.`
+    );
   });
 });
 

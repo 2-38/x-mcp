@@ -74,13 +74,11 @@ export function parsePostRef(input: string): string {
     if (POST_ID_RE.test(id)) return id;
     throw invalidPostRef(input);
   }
-  if (
-    lower(segments[0]) === 'i' &&
-    (lower(segments[1]) === 'article' || (lower(segments[1]) === 'web' && lower(segments[2]) === 'article'))
-  ) {
-    throw articleLinkAsPost(input);
-  }
+  if (lower(segments[0]) === 'i' && lower(segments[1]) === 'article') throw articleLinkAsPost(input);
   if (X_HOST_RE.test(host)) {
+    if (lower(segments[0]) === 'i' && lower(segments[1]) === 'web' && lower(segments[2]) === 'article') {
+      throw articleLinkAsPost(input);
+    }
     const handle = profileSegment(segments);
     if (handle !== undefined) {
       if (lower(segments[1]) === 'article' && segments[2] !== undefined) {
