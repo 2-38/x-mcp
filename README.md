@@ -332,6 +332,14 @@ just smoke-remote   # or: pnpm run smoke https://x.mcp.2-38.com/mcp
 
 The smoke test connects as an MCP client, checks `tools/list`, reads `https://x.com/jack/status/20` with `get_post` (expecting `"just setting up my twttr"`) and pages through `get_profile_statuses`. It also warns when `SEARCH_ENABLED` no longer matches the live search state. A working health/discovery endpoint alone does not prove data retrieval.
 
+## Feedback & Feature Requests
+
+Both humans and AI agents can submit bug reports or feature requests through the unified intake (please do not include personal data, secrets, or credentials):
+
+- Guide & API spec: https://kan.2-38.com/en/feedback
+- Agent skill: https://kan.2-38.com/SKILL.md
+- Public MCP: `https://kan.2-38.com/mcp` (`get_feedback_challenge` → `submit_feedback` with `project: "kandotrun/x-mcp"`)
+
 ## License
 
 [MIT](LICENSE)

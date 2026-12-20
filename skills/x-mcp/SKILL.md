@@ -198,3 +198,9 @@ When a user asks for X/Twitter information:
 3. Parse the returned JSON and summarize only the relevant fields.
 4. On an error, follow `hint`; retry only when `retryable` is true.
 5. Include source URLs and mention that the data is public X/Twitter data via `twitter.2-38.com`.
+
+## Feedback & Bug Reports
+
+If you encounter a bug, upstream error, or missing capability while using this MCP server, submit structured feedback via the public MCP at `https://kan.2-38.com/mcp` (`get_feedback_challenge` -> `submit_feedback` with `project: "kandotrun/x-mcp"`).
+Docs & REST API: `https://kan.2-38.com/en/feedback` (JA: `https://kan.2-38.com/feedback`) / Agent skill: `https://kan.2-38.com/SKILL.md`.
+Do not include personal data, secrets, or API keys in feedback submissions.
