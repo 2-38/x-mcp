@@ -37,12 +37,15 @@ export const profileLinkAsPost = (input: string, handle: string) =>
     hint: `For the account call get_profile or get_profile_statuses with {"handle":"${handle}"}.`
   });
 
-export const articleLinkAsPost = (input: string) =>
+export const articleLinkAsPost = (input: string, handle?: string) =>
   new ToolError({
     code: 'invalid_argument',
     retryable: false,
     message: `'${echo(input)}' is an X Article link; its ID is not a post ID.`,
-    hint: 'Pass the link of the post that shares the Article (x.com/<user>/status/<id>); get_profile_articles for the author lists it.'
+    hint:
+      handle === undefined
+        ? 'Pass the link of the post that shares the Article (x.com/<user>/status/<id>); get_profile_articles for the author lists it.'
+        : `Pass the link of the post that shares the Article (x.com/<user>/status/<id>); call get_profile_articles with {"handle":"${handle}"} to list it.`
   });
 
 export const invalidHandle = (input: string) =>

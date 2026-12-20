@@ -92,6 +92,30 @@ describe('parsePostRef', () => {
     expect(errorOf(() => parsePostRef('https://x.com/i/article/2099495152490323968')).message).toBe(
       `'https://x.com/i/article/2099495152490323968' is an X Article link; its ID is not a post ID.`
     );
+    expect(errorOf(() => parsePostRef('https://x.com/i/web/article/2099495152490323968')).message).toBe(
+      `'https://x.com/i/web/article/2099495152490323968' is an X Article link; its ID is not a post ID.`
+    );
+
+    const authorArticle = errorOf(() => parsePostRef('https://x.com/example_dev/article/2099495152490323968'));
+    expect(authorArticle.message).toBe(
+      `'https://x.com/example_dev/article/2099495152490323968' is an X Article link; its ID is not a post ID.`
+    );
+    expect(authorArticle.hint).toBe(
+      'Pass the link of the post that shares the Article (x.com/<user>/status/<id>); call get_profile_articles with {"handle":"example_dev"} to list it.'
+    );
+
+    const twitterAtArticle = errorOf(() => parsePostRef('https://twitter.com/@example_dev/article/2099495152490323968'));
+    expect(twitterAtArticle.message).toContain('is an X Article link');
+    expect(twitterAtArticle.hint).toContain('{"handle":"example_dev"}');
+
+    // Profile Articles tab stays a profile link; non-X article URLs stay invalidPostRef.
+    expect(errorOf(() => parsePostRef('https://x.com/example_dev/articles')).message).toContain('is a profile link (@example_dev)');
+    expect(errorOf(() => parsePostRef('https://example.com/example_dev/article/2099495152490323968')).message).toBe(
+      `'https://example.com/example_dev/article/2099495152490323968' is not a post ID or post URL.`
+    );
+    expect(errorOf(() => parsePostRef('https://example.com/i/web/article/2099495152490323968')).message).toBe(
+      `'https://example.com/i/web/article/2099495152490323968' is not a post ID or post URL.`
+    );
   });
 });
 

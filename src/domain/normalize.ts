@@ -76,8 +76,16 @@ export function parsePostRef(input: string): string {
   }
   if (lower(segments[0]) === 'i' && lower(segments[1]) === 'article') throw articleLinkAsPost(input);
   if (X_HOST_RE.test(host)) {
+    if (lower(segments[0]) === 'i' && lower(segments[1]) === 'web' && lower(segments[2]) === 'article') {
+      throw articleLinkAsPost(input);
+    }
     const handle = profileSegment(segments);
-    if (handle !== undefined) throw profileLinkAsPost(input, handle);
+    if (handle !== undefined) {
+      if (lower(segments[1]) === 'article' && segments[2] !== undefined) {
+        throw articleLinkAsPost(input, handle);
+      }
+      throw profileLinkAsPost(input, handle);
+    }
   }
   throw invalidPostRef(input);
 }
