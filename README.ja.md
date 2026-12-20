@@ -332,6 +332,14 @@ just smoke-remote   # または: pnpm run smoke https://x.mcp.2-38.com/mcp
 
 smoke testはMCPクライアントとして接続し、`tools/list` を確認したうえで、`get_post` で `https://x.com/jack/status/20` を読み（`"just setting up my twttr"` を期待）、`get_profile_statuses` のページ送りも確かめます。`SEARCH_ENABLED` の設定が実際の検索の状態と食い違っていれば警告します。healthとメタデータが取得できるだけでは、実際のデータ取得が成功したとはいえません。
 
+## Feedback / 要望・不具合報告
+
+不具合報告や機能要望は、人間・AI エージェントのどちらからでも統一窓口へ送れます（個人情報や API キーなどの秘密情報は含めないでください）。
+
+- 仕様・Web 案内: https://kan.2-38.com/feedback
+- AI エージェント向けスキル: https://kan.2-38.com/SKILL.md
+- 公開 MCP: `https://kan.2-38.com/mcp`（`get_feedback_challenge` → `submit_feedback`、`project: "kandotrun/x-mcp"`）
+
 ## ライセンス
 
 [MIT](LICENSE)

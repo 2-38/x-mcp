@@ -84,7 +84,13 @@ export function createApp(deps: ServerDeps = {}): Hono<Bindings> {
       mcpServers: { x: { url: endpoint } },
       tools: TOOL_NAMES,
       extensions: [SKILL_EXTENSION],
-      skills: [{ name: SKILL_NAME, uri: SKILL_URI, url: `${origin}/skill.md` }]
+      skills: [{ name: SKILL_NAME, uri: SKILL_URI, url: `${origin}/skill.md` }],
+      feedback: {
+        url: 'https://kan.2-38.com/en/feedback',
+        skillUrl: 'https://kan.2-38.com/SKILL.md',
+        mcpEndpoint: 'https://kan.2-38.com/mcp',
+        project: 'kandotrun/x-mcp'
+      }
     });
   });
 
@@ -111,6 +117,7 @@ export function createApp(deps: ServerDeps = {}): Hono<Bindings> {
         `${origin}/.well-known/mcp.json`,
         '',
         'Docs: https://github.com/kandotrun/x-mcp',
+        'Feedback: https://kan.2-38.com/en/feedback (MCP: https://kan.2-38.com/mcp)',
         ''
       ].join('\n')
     );
