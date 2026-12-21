@@ -41,7 +41,10 @@ function put<T extends object, K extends keyof T>(target: T, key: K, value: T[K]
 /** ISO-8601 UTC without milliseconds from an upstream timestamp (seconds or ms) or date string. */
 export function isoTime(timestamp: unknown, text: unknown): string | undefined {
   const ts = num(timestamp);
-  if (ts !== undefined) return toIso(ts >= 1e12 ? ts : ts * 1000);
+  if (ts !== undefined) {
+    const formatted = toIso(ts >= 1e12 ? ts : ts * 1000);
+    if (formatted !== undefined) return formatted;
+  }
   const value = str(text);
   if (value === undefined) return undefined;
   const ms = Date.parse(value);
@@ -105,7 +108,8 @@ function mediaItems(raw: unknown): Media[] {
 function quote(raw: unknown, max: number): Quote | undefined {
   const q = rec(raw);
   if (q === undefined) return undefined;
-  if (q.type !== 'status') return unavailable(q);
+  if (q.type !== undefined && q.type !== 'status') return unavailable(q);
+  if (q.type === undefined && str(q.reason) !== undefined && str(q.text) === undefined) return unavailable(q);
   const id = str(q.id);
   if (id === undefined) return unavailable(q);
   const text = cut(str(q.text) ?? '', max);
@@ -197,11 +201,13 @@ export function projectPost(raw: unknown, mode: PostMode, limits: SingleLimits =
       if (percent !== undefined) projected.percent = percent;
       return [projected];
     });
-    const projected: NonNullable<Post['poll']> = { choices };
-    const total = num(poll.total_votes);
-    if (total !== undefined) projected.total_votes = total;
-    put(projected, 'ends_at', str(poll.ends_at));
-    out.poll = projected;
+    if (choices.length > 0) {
+      const projected: NonNullable<Post['poll']> = { choices };
+      const total = num(poll.total_votes);
+      if (total !== undefined) projected.total_votes = total;
+      put(projected, 'ends_at', str(poll.ends_at));
+      out.poll = projected;
+    }
   }
 
   const article = rec(p.article);

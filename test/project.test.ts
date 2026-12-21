@@ -24,6 +24,7 @@ describe('isoTime', () => {
     expect(isoTime(undefined, 'Mon Jan 02 03:04:05 +0000 2012')).toBe('2012-01-02T03:04:05Z');
     expect(isoTime(undefined, 'not a date')).toBe('not a date');
     expect(isoTime(undefined, undefined)).toBeUndefined();
+    expect(isoTime(1e20, 'Mon Jan 02 03:04:05 +0000 2012')).toBe('2012-01-02T03:04:05Z');
   });
 });
 
@@ -125,6 +126,54 @@ describe('projectPost', () => {
     for (const raw of [undefined, 42, 'text', [], { id: 5 }, { type: 'status', media: 'x', quote: 7, poll: { choices: 'no' } }]) {
       expect(() => projectPost(raw, 'list')).not.toThrow();
     }
+  });
+
+  it('preserves quoted statuses that omit type while still treating tombstones as unavailable', () => {
+    const raw = {
+      ...status.status,
+      quote: {
+        id: '2000000000000000051',
+        url: 'https://x.com/sample_news/status/2000000000000000051',
+        text: 'Quoted post without an explicit type field.',
+        author: { screen_name: 'sample_news' },
+        created_timestamp: 1795723224
+      }
+    };
+    const projected = projectPost(raw, 'single');
+    expect(PostSchema.parse(projected)).toEqual(projected);
+    expect('quote' in projected && projected.quote).toEqual({
+      id: '2000000000000000051',
+      url: 'https://x.com/sample_news/status/2000000000000000051',
+      author: 'sample_news',
+      created_at: '2026-11-26T20:00:24Z',
+      text: 'Quoted post without an explicit type field.'
+    });
+
+    const typelessTombstone = {
+      ...status.status,
+      quote: {
+        id: '2000000000000000052',
+        url: 'https://x.com/i/status/2000000000000000052',
+        reason: 'deleted'
+      }
+    };
+    const projectedTombstone = projectPost(typelessTombstone, 'single');
+    expect(PostSchema.parse(projectedTombstone)).toEqual(projectedTombstone);
+    expect('quote' in projectedTombstone && projectedTombstone.quote).toEqual({
+      id: '2000000000000000052',
+      url: 'https://x.com/i/status/2000000000000000052',
+      unavailable: 'deleted'
+    });
+  });
+
+  it('omits empty polls with no valid labeled choices', () => {
+    const emptyPoll = projectPost({ ...status.status, poll: { choices: [] } }, 'single');
+    expect(PostSchema.parse(emptyPoll)).toEqual(emptyPoll);
+    expect(emptyPoll).not.toHaveProperty('poll');
+
+    const malformedChoices = projectPost({ ...status.status, poll: { choices: [{ label: '' }, { count: 5 }] } }, 'single');
+    expect(PostSchema.parse(malformedChoices)).toEqual(malformedChoices);
+    expect(malformedChoices).not.toHaveProperty('poll');
   });
 });
 
