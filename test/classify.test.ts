@@ -159,6 +159,24 @@ describe('parseRetryAfter', () => {
     // Valid past HTTP-date clamps to 1s.
     expect(parseRetryAfter('Fri, 27 Nov 2026 00:00:00 GMT', now + 10_000)).toBe(1);
   });
+
+  it('applies RFC 9110 §5.6.7 50-year future cutoff by full date and time for RFC 850 years', () => {
+    const now = Date.parse('2026-11-27T00:00:00Z');
+    // More than 50 years ahead (same calendar year +50, later time/date) -> 1976 (past, clamps to 1s).
+    expect(parseRetryAfter('Saturday, 27-Nov-76 00:02:00 GMT', now)).toBe(1);
+    expect(parseRetryAfter('Tuesday, 30-Nov-76 00:00:00 GMT', now)).toBe(1);
+    // Exactly 50 years ahead or earlier -> 2076 (future, clamps to 3600s).
+    expect(parseRetryAfter('Saturday, 27-Nov-76 00:00:00 GMT', now)).toBe(3600);
+    expect(parseRetryAfter('Friday, 26-Nov-76 23:59:59 GMT', now)).toBe(3600);
+    // Current two-digit year remains in 2026.
+    expect(parseRetryAfter('Friday, 27-Nov-26 00:04:00 GMT', now)).toBe(240);
+
+    // Century rollover across 2090 -> 2100 boundary.
+    const lateCentury = Date.parse('2090-11-27T00:00:00Z');
+    expect(parseRetryAfter('Monday, 01-Jan-05 00:00:00 GMT', lateCentury)).toBe(3600);
+    expect(parseRetryAfter('Saturday, 28-Nov-40 00:00:00 GMT', lateCentury)).toBe(1);
+    expect(parseRetryAfter('Thursday, 26-Nov-40 00:00:00 GMT', lateCentury)).toBe(3600);
+  });
 });
 
 describe('createSession', () => {

@@ -133,6 +133,7 @@ function parseHttpDate(value: string, now: number): number | undefined {
   let hour: number;
   let minute: number;
   let second: number;
+  let isTwoDigitYear = false;
 
   const imf = IMF_FIXDATE_RE.exec(value);
   if (imf) {
@@ -147,12 +148,8 @@ function parseHttpDate(value: string, now: number): number | undefined {
     if (rfc850) {
       day = Number(rfc850[1]);
       monthName = rfc850[2] ?? '';
-      const yy = Number(rfc850[3]);
-      const currentYear = new Date(now).getUTCFullYear();
-      const century = Math.floor(currentYear / 100) * 100;
-      year = century + yy;
-      if (year - currentYear > 50) year -= 100;
-      else if (currentYear - year > 50) year += 100;
+      year = Number(rfc850[3]);
+      isTwoDigitYear = true;
       hour = Number(rfc850[4]);
       minute = Number(rfc850[5]);
       second = Number(rfc850[6]);
@@ -170,7 +167,29 @@ function parseHttpDate(value: string, now: number): number | undefined {
 
   const month = HTTP_DATE_MONTHS[monthName];
   if (month === undefined || hour > 23 || minute > 59 || second > 60) return undefined;
-  const ms = Date.UTC(year, month, day, hour, minute, Math.min(59, second));
+  const clampedSecond = Math.min(59, second);
+  if (isTwoDigitYear) {
+    // RFC 9110 §5.6.7: interpret a two-digit year timestamp that appears more than 50 years
+    // in the future (by full date/time, not just calendar year) as the most recent past century.
+    const nowDate = new Date(now);
+    const currentYear = nowDate.getUTCFullYear();
+    const cutoff = Date.UTC(
+      currentYear + 50,
+      nowDate.getUTCMonth(),
+      nowDate.getUTCDate(),
+      nowDate.getUTCHours(),
+      nowDate.getUTCMinutes(),
+      nowDate.getUTCSeconds(),
+      nowDate.getUTCMilliseconds()
+    );
+    year = Math.floor(currentYear / 100) * 100 + year;
+    if (Date.UTC(year + 100, month, day, hour, minute, clampedSecond) <= cutoff) {
+      year += 100;
+    } else if (Date.UTC(year, month, day, hour, minute, clampedSecond) > cutoff) {
+      year -= 100;
+    }
+  }
+  const ms = Date.UTC(year, month, day, hour, minute, clampedSecond);
   const check = new Date(ms);
   if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month || check.getUTCDate() !== day) {
     return undefined;
