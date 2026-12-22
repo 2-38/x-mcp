@@ -54,8 +54,11 @@ function hasExpectedShape(route: RouteKind, body: Record<string, unknown>): bool
 
 export function classify(route: RouteKind, response: UpstreamResponse, context: ClassifyContext): Outcome {
   const body = rec(response.body);
-  const code = typeof body?.code === 'number' ? body.code : undefined;
-  const status = response.status === 200 && code !== undefined && code >= 400 ? code : response.status;
+  const code =
+    typeof body?.code === 'number' && Number.isInteger(body.code) && body.code >= 400 && body.code <= 599
+      ? body.code
+      : undefined;
+  const status = response.status === 200 && code !== undefined ? code : response.status;
   const message = typeof body?.message === 'string' ? body.message : '';
 
   if (status === 503 || SEARCH_UNAVAILABLE_RE.test(message)) {
@@ -101,15 +104,89 @@ function failureFor(
   return status >= 500 ? upstreamFailed(status) : unexpectedStatus(status);
 }
 
-/** Retry-After as delta-seconds or an HTTP date, clamped to 1-3600 seconds, defaulting to 60. */
+const HTTP_DATE_MONTHS: Readonly<Record<string, number>> = {
+  Jan: 0,
+  Feb: 1,
+  Mar: 2,
+  Apr: 3,
+  May: 4,
+  Jun: 5,
+  Jul: 6,
+  Aug: 7,
+  Sep: 8,
+  Oct: 9,
+  Nov: 10,
+  Dec: 11
+};
+const IMF_FIXDATE_RE =
+  /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), (\d{2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{4}) (\d{2}):(\d{2}):(\d{2}) GMT$/;
+const RFC850_DATE_RE =
+  /^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), (\d{2})-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-(\d{2}) (\d{2}):(\d{2}):(\d{2}) GMT$/;
+const ASCTIME_DATE_RE =
+  /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) ( \d|\d{2}) (\d{2}):(\d{2}):(\d{2}) (\d{4})$/;
+
+/** Parse an RFC 9110 §5.6.7 HTTP-date strictly in GMT, rejecting non-HTTP date strings and invalid calendar dates. */
+function parseHttpDate(value: string, now: number): number | undefined {
+  let year: number;
+  let monthName: string;
+  let day: number;
+  let hour: number;
+  let minute: number;
+  let second: number;
+
+  const imf = IMF_FIXDATE_RE.exec(value);
+  if (imf) {
+    day = Number(imf[1]);
+    monthName = imf[2] ?? '';
+    year = Number(imf[3]);
+    hour = Number(imf[4]);
+    minute = Number(imf[5]);
+    second = Number(imf[6]);
+  } else {
+    const rfc850 = RFC850_DATE_RE.exec(value);
+    if (rfc850) {
+      day = Number(rfc850[1]);
+      monthName = rfc850[2] ?? '';
+      const yy = Number(rfc850[3]);
+      const currentYear = new Date(now).getUTCFullYear();
+      const century = Math.floor(currentYear / 100) * 100;
+      year = century + yy;
+      if (year - currentYear > 50) year -= 100;
+      else if (currentYear - year > 50) year += 100;
+      hour = Number(rfc850[4]);
+      minute = Number(rfc850[5]);
+      second = Number(rfc850[6]);
+    } else {
+      const asc = ASCTIME_DATE_RE.exec(value);
+      if (!asc) return undefined;
+      monthName = asc[1] ?? '';
+      day = Number((asc[2] ?? '').trim());
+      hour = Number(asc[3]);
+      minute = Number(asc[4]);
+      second = Number(asc[5]);
+      year = Number(asc[6]);
+    }
+  }
+
+  const month = HTTP_DATE_MONTHS[monthName];
+  if (month === undefined || hour > 23 || minute > 59 || second > 60) return undefined;
+  const ms = Date.UTC(year, month, day, hour, minute, Math.min(59, second));
+  const check = new Date(ms);
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month || check.getUTCDate() !== day) {
+    return undefined;
+  }
+  return ms;
+}
+
+/** Retry-After as delta-seconds or an RFC 9110 HTTP date, clamped to 1-3600 seconds, defaulting to 60. */
 export function parseRetryAfter(value: string | null, now: number): number {
   if (value === null) return 60;
   const trimmed = value.trim();
   let seconds: number;
   if (/^\d+$/.test(trimmed)) seconds = Number(trimmed);
   else {
-    const at = Date.parse(trimmed);
-    if (Number.isNaN(at)) return 60;
+    const at = parseHttpDate(trimmed, now);
+    if (at === undefined) return 60;
     seconds = Math.ceil((at - now) / 1000);
   }
   return Math.min(3600, Math.max(1, seconds));

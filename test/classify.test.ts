@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ToolError } from '../src/contract/errors';
+import { ErrorPayloadSchema } from '../src/contract/envelopes';
+import { ToolError, errorPayload } from '../src/contract/errors';
 import { classify, parseRetryAfter } from '../src/domain/classify';
 import { createSession } from '../src/upstream/session';
 import type { UpstreamClient, UpstreamResponse } from '../src/upstream/client';
@@ -120,6 +121,15 @@ describe('classify', () => {
     const error = failure('statuses', response(400, proxyPath));
     expect(`${error.message} ${error.hint}`).not.toMatch(/allowedPrefix|api\/fx|upstream\.test/);
   });
+
+  it('ignores non-integer or out-of-range body.code on HTTP 200 so ErrorPayloadSchema stays valid', () => {
+    for (const badCode of [404.5, Number.POSITIVE_INFINITY, 10001, 600]) {
+      const err = failure('status', response(200, { code: badCode, message: 'odd error' }));
+      expect(err).toMatchObject({ code: 'upstream_unavailable', retryable: true });
+      expect(err.upstreamStatus).toBeUndefined();
+      expect(() => ErrorPayloadSchema.parse(errorPayload(err))).not.toThrow();
+    }
+  });
 });
 
 describe('parseRetryAfter', () => {
@@ -131,6 +141,23 @@ describe('parseRetryAfter', () => {
     expect(parseRetryAfter('Fri, 27 Nov 2026 00:02:00 GMT', now)).toBe(120);
     expect(parseRetryAfter(null, now)).toBe(60);
     expect(parseRetryAfter('soon', now)).toBe(60);
+  });
+
+  it('rejects non-RFC numeric/garbage strings instead of clamping them via Date.parse', () => {
+    const now = Date.parse('2026-11-27T00:00:00Z');
+    for (const invalid of ['', '   ', '-5', '1.5', '+30', '1e2', 'foo 2020', '2026-11-27T00:02:00Z', 'Fri, 31 Feb 2026 00:02:00 GMT']) {
+      expect(parseRetryAfter(invalid, now), `Retry-After=${JSON.stringify(invalid)}`).toBe(60);
+    }
+  });
+
+  it('parses RFC 9110 IMF-fixdate, obsolete RFC 850, and asctime HTTP dates in GMT', () => {
+    const now = Date.parse('2026-11-27T00:00:00Z');
+    expect(parseRetryAfter('Fri, 27 Nov 2026 00:03:00 GMT', now)).toBe(180);
+    expect(parseRetryAfter('Friday, 27-Nov-26 00:04:00 GMT', now)).toBe(240);
+    expect(parseRetryAfter('Fri Nov 27 00:05:00 2026', now)).toBe(300);
+    expect(parseRetryAfter('Fri Nov  6 00:05:00 2026', Date.parse('2026-11-06T00:00:00Z'))).toBe(300);
+    // Valid past HTTP-date clamps to 1s.
+    expect(parseRetryAfter('Fri, 27 Nov 2026 00:00:00 GMT', now + 10_000)).toBe(1);
   });
 });
 
