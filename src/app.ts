@@ -61,7 +61,9 @@ function normalizeMcpAccept(request: Request): Request | null {
 }
 
 export function createApp(deps: ServerDeps = {}): Hono<Bindings> {
-  const app = new Hono<Bindings>();
+  // Non-strict routing: `/mcp/` and `/health/` are served like `/mcp` and `/health`, so a connector URL
+  // pasted with a trailing slash does not end in a 404.
+  const app = new Hono<Bindings>({ strict: false });
 
   app.options('*', () => new Response(null, { status: 204, headers: corsHeaders }));
 

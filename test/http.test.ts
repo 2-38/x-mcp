@@ -180,6 +180,34 @@ describe('HTTP routes', () => {
     for (const entry of rejected) expect(entry.result.content[0]!.text).toContain('already made 10 upstream requests');
   });
 
+  it('serves every route with or without a trailing slash', async () => {
+    const slashed = await app.request(
+      `${ORIGIN}/mcp/`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+        body: JSON.stringify(initialize)
+      },
+      ENV
+    );
+    expect(slashed.status).toBe(200);
+    expect(await slashed.json()).toMatchObject({ id: 1, result: { serverInfo: { name: 'x-mcp' } } });
+
+    const health = await app.request(`${ORIGIN}/health/`, {}, ENV);
+    expect(health.status).toBe(200);
+    expect(await health.json()).toMatchObject({ ok: true, service: 'x-mcp', version: VERSION });
+
+    for (const path of ['/skill.md/', '/SKILL.md/', '/.well-known/mcp.json/', '/index.txt/']) {
+      expect((await app.request(`${ORIGIN}${path}`, {}, ENV)).status, path).toBe(200);
+    }
+
+    // The stateless 405 and the JSON 404 behave the same on the slashed form.
+    const get = await app.request(`${ORIGIN}/mcp/`, {}, ENV);
+    expect(get.status).toBe(405);
+    expect(get.headers.get('Allow')).toBe('POST, OPTIONS');
+    expect((await app.request(`${ORIGIN}/nope/`, {}, ENV)).status).toBe(404);
+  });
+
   it('returns a JSON 404 that points at the MCP endpoint', async () => {
     const response = await app.request(`${ORIGIN}/nope`, {}, ENV);
     expect(response.status).toBe(404);
